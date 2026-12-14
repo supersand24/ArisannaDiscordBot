@@ -4,12 +4,15 @@ import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
 public class CardEdition {
+    @SerializedName("card_id") private String cardId;
     private String uuid;
-    private String collector_number;
+    @SerializedName("collector_number") private String collectorNumber;
+    @SerializedName("is_default") private Boolean isDefaultEdition;
     private String image;
+    private Integer rarity;
+    private String slug;
 
-    @SerializedName("default_edition")
-    private boolean defaultEdition;
+    @SerializedName("default_edition") private boolean defaultEdition;
 
     public static class CardSet {
         private String name;
@@ -31,7 +34,7 @@ public class CardEdition {
     private transient String parentEditionUuid;
 
     public String getUuid() { return uuid; }
-    public String getCollectorNumber() { return collector_number; }
+    public String getCollectorNumber() { return collectorNumber; }
     public boolean isDefaultEdition() { return defaultEdition; }
     public CardSet getSet() { return set; }
 

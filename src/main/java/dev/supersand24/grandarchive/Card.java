@@ -22,16 +22,16 @@ public class Card {
         public String getValue() { return value; }
     }
     private CardCost cost;
+    private Integer level;
 
     private Integer life;
     private Integer power;
     private Integer durability;
+    private Boolean speed;
 
     private List<CardEdition> editions;
 
-    // Catches the nested flip-side printing
-    @SerializedName("edition")
-    private CardEdition singularEdition;
+    @SerializedName("edition") private CardEdition singularEdition;
 
     public String getUuid() { return uuid; }
     public String getName() { return name; }
@@ -42,9 +42,11 @@ public class Card {
     public List<String> getClasses() { return classes; }
     public List<String> getSubtypes() { return subtypes; }
     public CardCost getCost() { return cost; }
+    public Integer getLevel() { return level; }
     public Integer getLife() { return life; }
     public Integer getPower() { return power; }
     public Integer getDurability() { return durability; }
+    public Boolean getSpeed() { return speed; }
 
     public List<CardEdition> getEditions() { return editions; }
     public CardEdition getSingularEdition() { return singularEdition; }

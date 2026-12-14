@@ -30,11 +30,23 @@ public class CardCache {
         public String getText() { return text; }
         public String getValue() { return value; }
     }
+    public static class OptionItemWithDisplay {
+        private String text;
+        private String value;
+        private String display;
+
+        public String getText() { return text; }
+        public String getValue() { return value; }
+        public String getDisplay() { return display; }
+    }
     private static class OptionsData {
         @SerializedName("class") List<OptionItem> classes;
-        List<OptionItem> elements;
-        List<OptionItem> subtypes;
-        List<OptionItem> types;
+        @SerializedName("element") List<OptionItem> elements;
+        @SerializedName("type") List<OptionItem> types;
+        @SerializedName("subtype") List<OptionItem> subtypes;
+
+        @SerializedName("set") List<OptionItemWithDisplay> sets;
+        @SerializedName("rarity") List<OptionItemWithDisplay> rarities;
     }
     private static OptionsData data;
 
@@ -127,4 +139,7 @@ public class CardCache {
     public static List<OptionItem> getElements() { return data.elements != null ? data.elements : List.of(); }
     public static List<OptionItem> getTypes() { return data.types != null ? data.types : List.of(); }
     public static List<OptionItem> getSubtypes() { return data.subtypes != null ? data.subtypes : List.of(); }
+
+    public static List<OptionItemWithDisplay> getSets() {return data.sets != null ? data.sets : List.of(); }
+    public static List<OptionItemWithDisplay> getRarities() {return data.rarities != null ? data.rarities : List.of(); }
 }

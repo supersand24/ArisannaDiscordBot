@@ -9,7 +9,8 @@ public class GrandArchiveModule implements IModule {
 
     private final List<ICommand> commands = List.of(
             new SyncCardsCommand(),
-            new LookupCardCommand()
+            new LookupCardCommand(),
+            new TwentyQuestionsCommand()
     );
 
     public String getName() {
