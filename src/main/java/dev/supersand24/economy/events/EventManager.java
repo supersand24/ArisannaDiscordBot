@@ -76,15 +76,6 @@ public class EventManager {
                 .collect(Collectors.toList());
     }
 
-    public static List<EventData> getAllEventsGaugingInterest(String guildId) {
-        DataPartition<EventData> eventPartition = DataStore.get(guildId, DATA_STORE_NAME);
-        return new ArrayList<>(eventPartition.getData().values())
-                .stream()
-                .filter(EventData::isGaugeInterest)
-                .sorted(Comparator.comparing(EventData::getId))
-                .collect(Collectors.toList());
-    }
-
     public static void setEventName(String guildId, long index, String newName) {
         EventData event = getEventById(guildId, index);
         event.setName(newName);
@@ -143,22 +134,6 @@ public class EventManager {
         DataStore.markDirty(guildId, DATA_STORE_NAME);
     }
 
-    public static boolean isGaugeInterest(String guildId, long index) {
-        EventData event = getEventById(guildId, index);
-        return event.isGaugeInterest();
-    }
-
-    public static void setGaugeInterest(String guildId, long index, boolean newGaugeInterest) {
-        EventData event = getEventById(guildId, index);
-        event.setGaugeInterest(newGaugeInterest);
-        DataStore.markDirty(guildId, DATA_STORE_NAME);
-    }
-
-    public static boolean isMemberInterested(String guildId, long eventIndex, Member member) {
-        EventData event = getEventById(guildId, eventIndex);
-        return event.getInterestedMembers().contains(member.getIdLong());
-    }
-
     public static List<Long> getMembersInterested(String guildId, long eventIndex) {
         EventData event = getEventById(guildId, eventIndex);
         return event.getInterestedMembers();
@@ -212,60 +187,12 @@ public class EventManager {
         for (int i = 0; i < itemsPerPage && (startIndex + i) < events.size(); i++) {
             EventData event = events.get(startIndex + i);
             components.add(TextDisplay.of("### " + event.getName()));
-            components.add(ActionRow.of(Button.of(ButtonStyle.SECONDARY, "event:list-zoom:" + authorId + ":" + event.getId(), "Details")));
+            components.add(ActionRow.of(Button.of(ButtonStyle.SECONDARY, "event/list-zoom:" + authorId + ":" + event.getId(), "Details")));
             components.add(Separator.createDivider(Separator.Spacing.SMALL));
         }
 
         components.add(TextDisplay.of("-# Page " + (page + 1) + " of " + totalPages));
         components.add(ArisannaBot.buildListActionRow("event", events, authorId, page));
-
-        return Container.of(components);
-    }
-
-    public static MessageCreateData generateGaugeInterestList(String guildId, int page) {
-        List<EventData> events = EventManager.getAllEventsGaugingInterest(guildId);
-        if (events.isEmpty()) {
-            return new MessageCreateBuilder().setContent("We are not currently gauging interest in any events.").build();
-        }
-        return new MessageCreateBuilder()
-                .addComponents(buildGaugeInterestListContainer(events, page))
-                .useComponentsV2()
-                .build();
-    }
-
-    public static Container buildGaugeInterestListContainer(List<EventData> events, int page) {
-        final int itemsPerPage = 5;
-        int totalPages = (int) Math.ceil((double) events.size() / itemsPerPage);
-        int startIndex = page * itemsPerPage;
-
-        List<ContainerChildComponent> components = new ArrayList<>();
-
-        components.add(TextDisplay.of("## List of Upcoming Events"));
-        components.add(Separator.createDivider(Separator.Spacing.SMALL));
-
-        //Add Text Display for current filter here
-
-        for (EventData event : events) {
-            //components.add(TextDisplay.of("### " + event.getName()));
-            components.add(ActionRow.of(
-                    Button.secondary("event:gaugeInterest::" + event.getId(), event.getName() + " - " + event.getInterestedMembers().size() + " Interested")
-            ));
-            //components.add(Separator.createDivider(Separator.Spacing.SMALL));
-        }
-
-        /* Page related stuff, I don't think we need at this moment.
-        for (int i = 0; i < itemsPerPage && (startIndex + i) < events.size(); i++) {
-            EventData event = events.get(startIndex + i);
-            components.add(TextDisplay.of("### " + event.getName()));
-            components.add(ActionRow.of(
-                    Button.secondary("event:gaugeInterest:" + authorId + ":" + event.getId(), "I am Interested")
-            ));
-            components.add(Separator.createDivider(Separator.Spacing.SMALL));
-        }
-
-        components.add(TextDisplay.of("-# Page " + (page + 1) + " of " + totalPages));
-        components.add(buildListActionRow(events, authorId, page));
-        */
 
         return Container.of(components);
     }
@@ -310,8 +237,8 @@ public class EventManager {
         components.add(Separator.createDivider(Separator.Spacing.SMALL));
         components.add(TextDisplay.of("-# Event ID: " + event.getId()));
         components.add(ActionRow.of(
-                Button.primary("event:edit:" + authorId + ":" + index, "Edit"),
-                Button.danger("event:detail-back:" + authorId, "List")
+                Button.primary("event/edit:" + authorId + ":" + index, "Edit"),
+                Button.danger("event/detail-back:" + authorId, "List")
         ));
 
         return Container.of(components);
@@ -326,36 +253,34 @@ public class EventManager {
         components.add(Separator.createDivider(Separator.Spacing.SMALL));
         components.add(TextDisplay.of("Click on the different buttons/drop downs to edit values for this event."));
         components.add(ActionRow.of(
-                Button.secondary("event:edit-name:" + authorId + ":" + event.getId(), "Name"),
-                Button.secondary("event:edit-dates:" + authorId + ":" + event.getId(), "Dates"),
-                Button.secondary("event:edit-address:" + authorId + ":" + event.getId(), "Address"),
-                Button.secondary("event:edit-omnidex:" + authorId + ":" + event.getId(), "Omnidex"),
-                Button.secondary("event:edit-ticket:" + authorId + ":" + event.getId(), "Ticket")
+                Button.secondary("event/edit-name:" + authorId + ":" + event.getId(), "Name"),
+                Button.secondary("event/edit-dates:" + authorId + ":" + event.getId(), "Dates"),
+                Button.secondary("event/edit-address:" + authorId + ":" + event.getId(), "Address"),
+                Button.secondary("event/edit-omnidex:" + authorId + ":" + event.getId(), "Omnidex"),
+                Button.secondary("event/edit-ticket:" + authorId + ":" + event.getId(), "Ticket")
         ));
 
         components.add(TextDisplay.of("Related Channel"));
-        EntitySelectMenu.Builder channelMenu = EntitySelectMenu.create("event:edit-channel:" + authorId + ":" + event.getId(), EntitySelectMenu.SelectTarget.CHANNEL);
+        EntitySelectMenu.Builder channelMenu = EntitySelectMenu.create("event/edit-channel:" + authorId + ":" + event.getId(), EntitySelectMenu.SelectTarget.CHANNEL);
         if (event.getChannelId() > 0)
             channelMenu.setDefaultValues(EntitySelectMenu.DefaultValue.channel(event.getChannelId()));
         components.add(ActionRow.of(channelMenu.build()));
 
         components.add(TextDisplay.of("Related Role"));
-        EntitySelectMenu.Builder roleMenu = EntitySelectMenu.create("event:edit-role:" + authorId + ":" + event.getId(), EntitySelectMenu.SelectTarget.ROLE).setMinValues(0);
+        EntitySelectMenu.Builder roleMenu = EntitySelectMenu.create("event/edit-role:" + authorId + ":" + event.getId(), EntitySelectMenu.SelectTarget.ROLE).setMinValues(0);
         if (event.getRoleId() > 0)
             roleMenu.setDefaultValues(EntitySelectMenu.DefaultValue.role(event.getRoleId()));
         components.add(ActionRow.of(roleMenu.build()));
 
         components.add(TextDisplay.of("Event Actions"));
         components.add(ActionRow.of(
-                Button.primary("event:edit-gaugeInterest:" + authorId + ":" + event.getId(), "Gauge Interest"),
-                Button.secondary("event:edit-interestedMembers:" + authorId + ":" + event.getId(), event.getInterestedMembers().size() + " Interested").withDisabled(!event.isGaugeInterest()),
-                Button.danger("event:edit-delete:" + authorId + ":" + event.getId(), "Delete Event")
+                Button.danger("event/edit-delete:" + authorId + ":" + event.getId(), "Delete Event")
         ));
 
         components.add(Separator.createDivider(Separator.Spacing.SMALL));
         components.add(ActionRow.of(
-                Button.primary("event:edit-view:" + authorId + ":" + event.getId(), "View Event"),
-                Button.secondary("event:edit-view-list:" + authorId + ":" + event.getId(), "View List")
+                Button.primary("event/edit-view:" + authorId + ":" + event.getId(), "View Event"),
+                Button.secondary("event/edit-view-list:" + authorId + ":" + event.getId(), "View List")
         ));
 
         return Container.of(components);
@@ -364,7 +289,7 @@ public class EventManager {
     public static Modal generateEditNameModal(String guildId, int eventIndex) {
         EventData event = getEventById(guildId, eventIndex);
 
-        return Modal.create("event:edit-name:" + eventIndex, "Edit Name of Event # " + event.getId())
+        return Modal.create("event/edit-name:" + eventIndex, "Edit Name of Event # " + event.getId())
                 .addComponents(
                         Label.of("Name", TextInput.create("name", TextInputStyle.SHORT).setPlaceholder(event.getName()).build())
                 ).build();
@@ -383,7 +308,7 @@ public class EventManager {
                 .setRequired(false)
                 .build());
 
-        return Modal.create("event:edit-dates:" + eventIndex, "Edit Dates for Event # " + event.getId())
+        return Modal.create("event/edit-dates:" + eventIndex, "Edit Dates for Event # " + event.getId())
                 .addComponents(startDate, endDate)
                 .build();
     }
@@ -398,7 +323,7 @@ public class EventManager {
     public static Modal generateEditAddressModal(String guildId, int eventIndex) {
         EventData event = getEventById(guildId, eventIndex);
 
-        return Modal.create("event:edit-address:" + eventIndex, "Edit Address of Event # " + event.getId())
+        return Modal.create("event/edit-address:" + eventIndex, "Edit Address of Event # " + event.getId())
                 .addComponents(
                         Label.of("Address", TextInput.create("address", TextInputStyle.SHORT)
                                 .setPlaceholder(event.getAddress().isBlank() ? "123 Main Street" : event.getAddress())
@@ -409,7 +334,7 @@ public class EventManager {
     public static Modal generateEditOmnidexModal(String guildId, int eventIndex) {
         EventData event = getEventById(guildId, eventIndex);
 
-        return Modal.create("event:edit-omnidex:" + eventIndex, "Edit Omnidex Link on Event # " + event.getId())
+        return Modal.create("event/edit-omnidex:" + eventIndex, "Edit Omnidex Link on Event # " + event.getId())
                 .addComponents(
                         Label.of("Omnidex", TextInput.create("omnidex", TextInputStyle.SHORT)
                                 .setPlaceholder(event.getOmnidexLink().isBlank() ? "https://omni.gatcg.com/events/..." : event.getOmnidexLink())
@@ -420,7 +345,7 @@ public class EventManager {
     public static Modal generateEditTicketLinkModal(String guildId, int eventIndex) {
         EventData event = getEventById(guildId, eventIndex);
 
-        return Modal.create("event:edit-ticket:" + eventIndex, "Edit Ticket Link on Event # " + event.getId())
+        return Modal.create("event/edit-ticket:" + eventIndex, "Edit Ticket Link on Event # " + event.getId())
                 .addComponents(
                         Label.of("Ticket", TextInput.create("ticket", TextInputStyle.SHORT)
                                 .setPlaceholder(event.getTicketLink().isBlank() ? "https://www.website.com/..." : event.getTicketLink())
@@ -436,7 +361,7 @@ public class EventManager {
             return null;
         }
 
-        return Modal.create("event:edit-delete:" + eventIndex, "Delete Event # " + event.getId())
+        return Modal.create("event/edit-delete:" + eventIndex, "Delete Event # " + event.getId())
                 .addComponents(
                         Label.of("Enter Event Name to Confirm Deletion", TextInput.create("name", TextInputStyle.SHORT)
                                 .setPlaceholder(event.getName().isBlank() ? "Unnamed Event" : event.getName())

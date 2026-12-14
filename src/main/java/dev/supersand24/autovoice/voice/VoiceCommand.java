@@ -94,11 +94,11 @@ public class VoiceCommand implements ICommand {
     public void handleButtonInteraction(ButtonInteractionEvent e) {
         String[] parts = e.getComponentId().split(":");
 
-        String prefix = parts[1];
+        String prefix = parts[0];
 
         switch (prefix) {
-            case "hideChannel" -> {
-                Long channelId = Long.parseLong(parts[2]);
+            case "vc/hideChannel" -> {
+                Long channelId = Long.parseLong(parts[1]);
 
                 AriVoiceChannel ariVC = channels.get(channelId);
                 if (ariVC == null) {
@@ -112,26 +112,26 @@ public class VoiceCommand implements ICommand {
                         Separator.createDivider(Separator.Spacing.SMALL),
                         TextDisplay.of("Select who you want the channel to be visible to."),
                         ActionRow.of(
-                                EntitySelectMenu.create("vc:hideChannelUserSelected:" + channelId, EntitySelectMenu.SelectTarget.USER)
+                                EntitySelectMenu.create("vc/hideChannelUserSelected:" + channelId, EntitySelectMenu.SelectTarget.USER)
                                         //.setDefaultValues(EntitySelectMenu.DefaultValue.user(e.getMember().getId()))
                                         .setRequiredRange(0, 10)
                                         .setPlaceholder("Select any Users here.")
                                         .build()
                         ),
                         ActionRow.of(
-                                EntitySelectMenu.create("vc:hideChannelRoleSelected:" + channelId, EntitySelectMenu.SelectTarget.ROLE)
+                                EntitySelectMenu.create("vc/hideChannelRoleSelected:" + channelId, EntitySelectMenu.SelectTarget.ROLE)
                                         .setPlaceholder("Select any Roles here.")
                                         .setRequiredRange(0, 10)
                                         .build()
                         ),
                         ActionRow.of(
-                                Button.danger("vc:resetHideChannelPermissions:" + channelId, "Reset Visibility")
+                                Button.danger("vc/resetHideChannelPermissions:" + channelId, "Reset Visibility")
                         )
                 )).useComponentsV2().setEphemeral(true).queue(message -> ariVC.updateControlPanel());
 
             }
-            case "showChannel" -> {
-                Long channelId = Long.parseLong(parts[2]);
+            case "vc/showChannel" -> {
+                Long channelId = Long.parseLong(parts[1]);
 
                 AriVoiceChannel ariVC = channels.get(channelId);
                 if (ariVC == null) {
@@ -142,8 +142,8 @@ public class VoiceCommand implements ICommand {
                 showChannel(ariVC);
                 e.reply("Channel revealed " + ArisannaBot.emojiHeartArisanna.getFormatted()).setEphemeral(true).queue(message -> ariVC.updateControlPanel());
             }
-            case "sendVisibility" -> {
-                Long channelId = Long.parseLong(parts[2]);
+            case "vc/sendVisibility" -> {
+                Long channelId = Long.parseLong(parts[1]);
 
                 AriVoiceChannel ariVC = channels.get(channelId);
                 if (ariVC == null) {
@@ -156,25 +156,25 @@ public class VoiceCommand implements ICommand {
                         Separator.createDivider(Separator.Spacing.SMALL),
                         TextDisplay.of("Select who you want the channel to be visible to."),
                         ActionRow.of(
-                                EntitySelectMenu.create("vc:hideChannelUserSelected:" + channelId, EntitySelectMenu.SelectTarget.USER)
+                                EntitySelectMenu.create("vc/hideChannelUserSelected:" + channelId, EntitySelectMenu.SelectTarget.USER)
                                         //.setDefaultValues(EntitySelectMenu.DefaultValue.user(e.getMember().getId()))
                                         .setRequiredRange(0, 10)
                                         .setPlaceholder("Select any Users here.")
                                         .build()
                         ),
                         ActionRow.of(
-                                EntitySelectMenu.create("vc:hideChannelRoleSelected:" + channelId, EntitySelectMenu.SelectTarget.ROLE)
+                                EntitySelectMenu.create("vc/hideChannelRoleSelected:" + channelId, EntitySelectMenu.SelectTarget.ROLE)
                                         .setPlaceholder("Select any Roles here.")
                                         .setRequiredRange(0, 10)
                                         .build()
                         ),
                         ActionRow.of(
-                                Button.danger("vc:resetHideChannelPermissions:" + channelId, "Reset Visibility")
+                                Button.danger("vc/resetHideChannelPermissions:" + channelId, "Reset Visibility")
                         )
                 )).useComponentsV2().setEphemeral(true).queue();
             }
-            case "resetHideChannelPermissions" -> {
-                Long channelId = Long.parseLong(parts[2]);
+            case "vc/resetHideChannelPermissions" -> {
+                Long channelId = Long.parseLong(parts[1]);
 
                 AriVoiceChannel ariVC = channels.get(channelId);
                 if (ariVC == null) {
@@ -225,12 +225,10 @@ public class VoiceCommand implements ICommand {
     public void handleEntitySelectInteraction(EntitySelectInteractionEvent e) {
 
         String[] parts = e.getComponentId().split(":");
-        if (!parts[0].equals("vc")) return;
+        String prefix = parts[0];
 
-        String prefix = parts[1];
-
-        if (prefix.equals("hideChannelUserSelected")) {
-            Long channelId = Long.parseLong(parts[2]);
+        if (prefix.equals("vc/hideChannelUserSelected")) {
+            Long channelId = Long.parseLong(parts[1]);
 
             AriVoiceChannel ariVC = channels.get(channelId);
             if (ariVC == null) { log.error("I can't find {}.", channelId); return; }
@@ -251,8 +249,8 @@ public class VoiceCommand implements ICommand {
                 e.getHook().sendMessage("Added " + e.getMentions().getMembers().size() + " users to the list.").queue();
                 ariVC.updateControlPanel();
             });
-        } else if (prefix.equals("hideChannelRoleSelected")) {
-            Long channelId = Long.parseLong(parts[2]);
+        } else if (prefix.equals("vc/hideChannelRoleSelected")) {
+            Long channelId = Long.parseLong(parts[1]);
 
             AriVoiceChannel ariVC = channels.get(channelId);
             if (ariVC == null) { log.error("I can't find {}.", channelId); return; }

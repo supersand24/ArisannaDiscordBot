@@ -1,22 +1,11 @@
 package dev.supersand24;
 
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import dev.supersand24.economy.cardStore.CardStoreCommand;
-import dev.supersand24.counters.CounterCommand;
-import dev.supersand24.counters.CounterManager;
-import dev.supersand24.economy.events.EventCommand;
-import dev.supersand24.economy.events.RolesCommand;
-import dev.supersand24.economy.expenses.DebtCommand;
-import dev.supersand24.economy.expenses.ExpenseCommand;
-import dev.supersand24.economy.expenses.PaymentCommand;
 import dev.supersand24.logging.ServerLogger;
 import dev.supersand24.autovoice.voice.AriVoiceChannel;
-import dev.supersand24.autovoice.voice.VoiceCommand;
-import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -41,27 +30,12 @@ import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInterac
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.commands.Command;
 
 import static dev.supersand24.autovoice.voice.VoiceManager.*;
 
 public class Listener extends ListenerAdapter {
 
     private final Logger log = LoggerFactory.getLogger(Listener.class);
-    private final Map<String, ICommand> commands = new HashMap<>();
-
-    public Listener() {
-        /*
-        commands.put("counter", new CounterCommand());
-        commands.put("roles", new RolesCommand());
-        commands.put("event", new EventCommand());
-        commands.put("expense", new ExpenseCommand());
-        commands.put("payment", new PaymentCommand());
-        commands.put("debt", new DebtCommand());
-        commands.put("vc", new VoiceCommand());
-        commands.put("card-store", new CardStoreCommand());
-         */
-    }
 
     @Override
     public void onReady(ReadyEvent e) {
@@ -205,11 +179,24 @@ public class Listener extends ListenerAdapter {
     public void onEntitySelectInteraction(EntitySelectInteractionEvent e) {
         log.info("{} was selected.", e.getComponentId());
 
-        ICommand command = commands.get(e.getComponentId().split(":")[0]);
-        if (command != null)
-            command.handleEntitySelectInteraction(e);
-        else
-            e.reply("Something went wrong!").setEphemeral(true).queue();
+        String[] split = e.getComponentId().split("/");
+
+        ICommand command = ModuleManager.getCommand(split[0]);
+        if (command == null) {
+            log.error("Unknown Entity Interaction Received! " + split[0]);
+            e.reply("Unknown Button!").setEphemeral(true).queue();
+            return;
+        }
+
+        IModule module = ModuleManager.getModuleForCommand(split[0]);
+        GuildSettings settings = DataStore.get(e.getGuild().getId(), "settings");
+
+        if (!settings.enabledModules.contains(module.getName())) {
+            e.reply("❌ The **" + module.getName() + "** module is currently disabled.").setEphemeral(true).queue();
+            return;
+        }
+
+        command.handleEntitySelectInteraction(e);
     }
 
     @Override
@@ -220,8 +207,8 @@ public class Listener extends ListenerAdapter {
 
         ICommand command = ModuleManager.getCommand(split[0]);
         if (command == null) {
-            log.error("Unknown Command Received! " + split[0]);
-            e.reply("Unknown Command!").setEphemeral(true).queue();
+            log.error("Unknown Button Received! " + split[0]);
+            e.reply("Unknown Button!").setEphemeral(true).queue();
             return;
         }
 
@@ -277,11 +264,24 @@ public class Listener extends ListenerAdapter {
     public void onModalInteraction(@NotNull ModalInteractionEvent e) {
         log.info("{} modal was submitted.", e.getModalId());
 
-        ICommand command = commands.get(e.getModalId().split(":")[0]);
-        if (command != null)
-            command.handleModalInteraction(e);
-        else
-            e.reply("Something went wrong!").setEphemeral(true).queue();
+        String[] split = e.getModalId().split("/");
+
+        ICommand command = ModuleManager.getCommand(split[0]);
+        if (command == null) {
+            log.error("Unknown Modal! " + split[0]);
+            e.reply("Unknown Modal!").setEphemeral(true).queue();
+            return;
+        }
+
+        IModule module = ModuleManager.getModuleForCommand(split[0]);
+        GuildSettings settings = DataStore.get(e.getGuild().getId(), "settings");
+
+        if (!settings.enabledModules.contains(module.getName())) {
+            e.reply("❌ The **" + module.getName() + "** module is currently disabled.").setEphemeral(true).queue();
+            return;
+        }
+
+        command.handleModalInteraction(e);
     }
 
     @Override

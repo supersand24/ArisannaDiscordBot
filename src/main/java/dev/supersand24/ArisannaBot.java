@@ -129,8 +129,8 @@ public class ArisannaBot {
     public static <T> ActionRow buildListActionRow(String id, List<T> items, String authorId, int page) {
         int totalPages = (int) Math.ceil((double) items.size() / 5.0);
 
-        Button prev = Button.secondary(id + ":list-prev:" + authorId + ":" + page, "◀️ Previous").withDisabled(page == 0);
-        Button next = Button.secondary(id + ":list-next:" + authorId + ":" + page, "Next ▶️").withDisabled(page >= totalPages - 1);
+        Button prev = Button.secondary(id + "/list-prev:" + authorId + ":" + page, "◀️ Previous").withDisabled(page == 0);
+        Button next = Button.secondary(id + "/list-next:" + authorId + ":" + page, "Next ▶️").withDisabled(page >= totalPages - 1);
 
         return ActionRow.of(prev, next);
     }

@@ -17,7 +17,6 @@ public class EventData implements IData {
     private String address = "";
     private String omnidexLink = "";
     private String ticketLink = "";
-    private boolean gaugeInterest = false;
     private List<Long> interestedMembers = new ArrayList<>();
     private final List<GroupData> groups = new ArrayList<>();
 
@@ -43,8 +42,6 @@ public class EventData implements IData {
     public void setOmnidexLink(String omnidexLink) { this.omnidexLink = omnidexLink; }
     public String getTicketLink() { return ticketLink; }
     public void setTicketLink(String ticketLink) { this.ticketLink = ticketLink; }
-    public boolean isGaugeInterest() { return gaugeInterest; }
-    public void setGaugeInterest(boolean gaugeInterest) { this.gaugeInterest = gaugeInterest; }
     public List<Long> getInterestedMembers() {
         if (interestedMembers == null) {
             interestedMembers = new ArrayList<>();

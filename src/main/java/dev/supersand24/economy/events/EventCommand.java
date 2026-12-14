@@ -4,6 +4,13 @@ import dev.supersand24.ArisannaBot;
 import dev.supersand24.DataStore;
 import dev.supersand24.ICommand;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.actionrow.ActionRowChildComponent;
+import net.dv8tion.jda.api.components.buttons.Button;
+import net.dv8tion.jda.api.components.container.Container;
+import net.dv8tion.jda.api.components.separator.Separator;
+import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.Channel;
@@ -32,6 +39,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class EventCommand implements ICommand {
@@ -50,8 +58,8 @@ public class EventCommand implements ICommand {
                 .addSubcommands(
                         new SubcommandData("create", "Create a new event.")
                                 .addOption(OptionType.STRING, "name", "The name of the event.", true),
+                        new SubcommandData("roles" , "Display upcoming events for role selection."),
                         new SubcommandData("list", "List all created events."),
-                        new SubcommandData("gauge-interest", "List all events we are currently gauging for interest."),
                         new SubcommandData("edit", "Edit the details of an existing event.")
                                 .addOption(OptionType.INTEGER, "id", "The ID of the event to edit.", true)
                                 .addOption(OptionType.STRING, "name", "The new name for the event.", false)
@@ -78,14 +86,40 @@ public class EventCommand implements ICommand {
                 EventManager.createEvent(guildId, eventName);
                 e.reply("Created new event: **" + eventName + "**").setEphemeral(true).queue();
             }
+            case "roles" -> {
+                List<EventData> events = new ArrayList<>();
+                long today = LocalDate.now().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli();
+                for (EventData event : EventManager.getAllEvents(guildId)) {
+                    if (event.getStartDate() > today)
+                        events.add(event);
+                }
+
+                if (events.isEmpty()) {
+                    e.reply("I couldn't find any events to assign roles for.").queue();
+                    return;
+                }
+
+                List<ActionRowChildComponent> buttons = new ArrayList<>();
+                for (EventData event : events) {
+                    buttons.add(Button.secondary("event/role-select:" + event.getId(), event.getName()));
+                }
+
+                e.reply("Sending Role Selection now for " + events.size() + " events.").setEphemeral(true).queue();
+
+                Container container = Container.of(
+                        TextDisplay.of("## Role Selection"),
+                        Separator.createDivider(Separator.Spacing.SMALL),
+                        TextDisplay.of("Select which events you will be attending using the buttons below.  Selecting an event you already have a role for will remove it."),
+                        ActionRow.of(buttons)
+                );
+
+                e.getChannel().sendMessageComponents(container)
+                        .useComponentsV2()
+                        .queue();
+            }
             case "list" -> {
                 e.deferReply().queue();
                 MessageCreateData messageData = EventManager.generateListMessage(guildId, e.getUser().getId(), 0);
-                e.getHook().sendMessage(messageData).useComponentsV2().queue();
-            }
-            case "gauge-interest" -> {
-                e.deferReply().queue();
-                MessageCreateData messageData = EventManager.generateGaugeInterestList(guildId, 0);
                 e.getHook().sendMessage(messageData).useComponentsV2().queue();
             }
             case "edit" -> {
@@ -183,11 +217,34 @@ public class EventCommand implements ICommand {
         String guildId = e.getGuild().getId();
 
         String[] parts = e.getComponentId().split(":");
-        String prefix = parts[1];
+        String prefix = parts[0];
 
         log.info("Processing {} button interaction.", prefix);
 
-        String authorId = parts[2];
+        if (prefix.startsWith("event/role-select")) {
+            String roleId = parts[1];
+            Role role = EventManager.getRole(guildId, Long.parseLong(roleId));
+
+            if (role == null) {
+                e.reply("Sorry there was an issue, I can't find the role you need!").setEphemeral(true).queue();
+                return;
+            }
+
+            Member member = e.getMember();
+            Guild guild = e.getGuild();
+            if (member == null || guild == null) return;
+
+            e.deferReply(true).queue();
+
+            if (member.getRoles().contains(role))
+                guild.removeRoleFromMember(member, role).queue(unused -> e.getHook().sendMessage(role.getAsMention() + " was removed.").setSuppressedNotifications(true).setEphemeral(true).queue());
+            else
+                guild.addRoleToMember(member, role).queue(unused -> e.getHook().sendMessage(role.getAsMention() + " was added.").setSuppressedNotifications(true).setEphemeral(true).queue());
+
+            return;
+        }
+
+        String authorId = parts[1];
 
         if (!authorId.isEmpty()) {
             if (!e.getUser().getId().equals(authorId)) {
@@ -196,49 +253,43 @@ public class EventCommand implements ICommand {
             }
         }
 
-        if (prefix.equals("edit")) {
+        if (prefix.equals("event/edit")) {
 
-            int index = Integer.parseInt(parts[3]);
+            int index = Integer.parseInt(parts[2]);
 
             e.editComponents(EventManager.buildEditContainer(guildId, index, authorId))
                     .useComponentsV2()
                     .queue();
 
         }
-        else if (prefix.startsWith("edit-")) {
+        else if (prefix.startsWith("event/edit-")) {
 
-            int index = Integer.parseInt(parts[3]);
+            int index = Integer.parseInt(parts[2]);
 
             switch (prefix) {
-                case "edit-name" -> e.replyModal(EventManager.generateEditNameModal(guildId, index)).queue();
-                case "edit-dates" -> e.replyModal(EventManager.generateEditDatesModal(guildId, index)).queue();
-                case "edit-address" -> e.replyModal(EventManager.generateEditAddressModal(guildId, index)).queue();
-                case "edit-omnidex" -> e.replyModal(EventManager.generateEditOmnidexModal(guildId, index)).queue();
-                case "edit-ticket" -> e.replyModal(EventManager.generateEditTicketLinkModal(guildId, index)).queue();
-                case "edit-gaugeInterest" -> {
-                    boolean isGaugeInterest = EventManager.isGaugeInterest(guildId, index);
-                    EventManager.setGaugeInterest(guildId, index, !isGaugeInterest);
-                    e.getMessage().editMessageComponents(EventManager.buildEditContainer(guildId, index, authorId)).useComponentsV2().queue();
-                    e.reply(isGaugeInterest ? "Event updated to stop gauging interest!" : "Event updated to start start gauging interest!").setEphemeral(true).queue();
-                }
-                case "edit-interestedMembers" -> {
+                case "event/edit-name" -> e.replyModal(EventManager.generateEditNameModal(guildId, index)).queue();
+                case "event/edit-dates" -> e.replyModal(EventManager.generateEditDatesModal(guildId, index)).queue();
+                case "event/edit-address" -> e.replyModal(EventManager.generateEditAddressModal(guildId, index)).queue();
+                case "event/edit-omnidex" -> e.replyModal(EventManager.generateEditOmnidexModal(guildId, index)).queue();
+                case "event/edit-ticket" -> e.replyModal(EventManager.generateEditTicketLinkModal(guildId, index)).queue();
+                case "event/edit-interestedMembers" -> {
                     StringBuilder sb = new StringBuilder();
                     for (Long l : EventManager.getMembersInterested(guildId, index)) {
                         sb.append(e.getGuild().getMemberById(l).getAsMention()).append("\n");
                     }
                     e.reply(sb.toString()).setSuppressedNotifications(true).setEphemeral(true).queue();
                 }
-                case "edit-delete" -> {
+                case "event/edit-delete" -> {
                     Modal modal = EventManager.generateDeleteEventModel(guildId, index);
                     if (modal == null)
                         e.reply("Could not delete non existing event!").setEphemeral(true).queue();
                     else
                         e.replyModal(modal).queue();
                 }
-                case "edit-view" -> e.editComponents(EventManager.buildDetailContainer(guildId, index, authorId))
+                case "event/edit-view" -> e.editComponents(EventManager.buildDetailContainer(guildId, index, authorId))
                         .useComponentsV2()
                         .queue();
-                case "edit-view-list" ->
+                case "event/edit-view-list" ->
                         e.editComponents(EventManager.buildListContainer(EventManager.getAllEvents(guildId), 0, authorId))
                                 .useComponentsV2()
                                 .queue();
@@ -249,21 +300,6 @@ public class EventCommand implements ICommand {
             }
 
         }
-        else if (prefix.equals("gaugeInterest")) {
-
-            int eventIndex = Integer.parseInt(parts[3]);
-            Member member = e.getMember();
-
-            if (EventManager.isMemberInterested(guildId, eventIndex, member)) {
-                EventManager.removeInterestedMember(guildId, eventIndex, member);
-                e.reply("You have been marked down as **uninterested**.").setEphemeral(true).queue();
-            } else {
-                EventManager.addInterestedMember(guildId, eventIndex, member);
-                e.reply("You have been marked down as **interested**.").setEphemeral(true).queue();
-            }
-
-            e.getMessage().editMessageComponents(EventManager.buildGaugeInterestListContainer(EventManager.getAllEventsGaugingInterest(guildId), 1)).useComponentsV2().queue();
-        }
         else {
 
             e.deferEdit().queue();
@@ -271,27 +307,28 @@ public class EventCommand implements ICommand {
             MessageCreateData data = new MessageCreateBuilder().setContent("No events.").build();
 
             switch (prefix) {
-                case "list-prev", "list-next" -> {
-                    int currentPage = Integer.parseInt(parts[3]);
-                    int newPage = prefix.equals("list-next") ? currentPage + 1 : currentPage - 1;
+                case "event/list-prev", "event/list-next" -> {
+                    int currentPage = Integer.parseInt(parts[2]);
+                    int newPage = prefix.equals("event/list-next") ? currentPage + 1 : currentPage - 1;
                     data = EventManager.generateListMessage(guildId, authorId, newPage);
                 }
-                case "list-zoom" -> {
-                    int index = Integer.parseInt(parts[3]);
+                case "event/list-zoom" -> {
+                    int index = Integer.parseInt(parts[2]);
                     data = EventManager.generateDetailMessage(guildId, authorId, index);
                 }
-                case "detail-prev", "detail-next" -> {
-                    int currentIndex = Integer.parseInt(parts[3]);
-                    int newIndex = prefix.equals("detail-next") ? currentIndex + 1 : currentIndex - 1;
+                case "event/detail-prev", "event/detail-next" -> {
+                    int currentIndex = Integer.parseInt(parts[2]);
+                    int newIndex = prefix.equals("event/detail-next") ? currentIndex + 1 : currentIndex - 1;
                     data = EventManager.generateDetailMessage(guildId, authorId, newIndex);
                 }
-                case "detail-back" -> data = EventManager.generateListMessage(guildId, authorId, 0);
+                case "event/detail-back" -> data = EventManager.generateListMessage(guildId, authorId, 0);
             }
 
             e.getHook().editOriginalComponents(data.getComponents())
                     .useComponentsV2()
                     .queue();
         }
+
 
 
     }
@@ -328,14 +365,12 @@ public class EventCommand implements ICommand {
         if (e.getGuild() == null) return;
 
         String[] parts = e.getComponentId().split(":");
-        String prefix = parts[1];
-        long authorId = ArisannaBot.parseLongSafe(parts, 2);
-        long eventId = ArisannaBot.parseLongSafe(parts, 3);
+        String prefix = parts[0];
+        long authorId = ArisannaBot.parseLongSafe(parts, 1);
+        long eventId = ArisannaBot.parseLongSafe(parts, 2);
         String guildId = e.getGuild().getId();
 
-        log.info("Received!  " + prefix + " - " + authorId);
-
-        if (prefix.equals("edit-channel")) {
+        if (prefix.equals("event/edit-channel")) {
             boolean hasChanged = false;
             Channel channel = e.getMentions().getChannels().getFirst();
             if (channel != null) {
@@ -343,7 +378,7 @@ public class EventCommand implements ICommand {
                 hasChanged = true;
             }
             e.reply(hasChanged ? "Channel set to " + channel.getAsMention() + " successfully!" : "No changes to channel were made.").setEphemeral(true).queue();
-        } else if (prefix.equals("edit-role")) {
+        } else if (prefix.equals("event/edit-role")) {
             List<Role> mentionedRoles = e.getMentions().getRoles();
             Role role = mentionedRoles.isEmpty() ? null : mentionedRoles.getFirst();
             Role currentRole = EventManager.getRole(guildId, eventId);
@@ -379,13 +414,13 @@ public class EventCommand implements ICommand {
         String guildId = e.getGuild().getId();
 
         String[] parts = e.getModalId().split(":");
-        String prefix = parts[1];
+        String prefix = parts[0];
 
-        if (prefix.startsWith("edit-")) {
-            long eventIndex = Long.parseLong(parts[2]);
+        if (prefix.startsWith("event/edit-")) {
+            long eventIndex = Long.parseLong(parts[1]);
 
             switch (prefix) {
-                case "edit-name" -> {
+                case "event/edit-name" -> {
                     boolean hasChanged = false;
                     ModalMapping name = e.getValue("name");
                     if (name != null) {
@@ -394,7 +429,7 @@ public class EventCommand implements ICommand {
                     }
                     e.reply(hasChanged ? "Name updated successfully!" : "No changes were made.").setEphemeral(true).queue();
                 }
-                case "edit-dates" -> {
+                case "event/edit-dates" -> {
 
                     DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd/yyyy");
                     boolean hasChanged = false;
@@ -427,7 +462,7 @@ public class EventCommand implements ICommand {
 
                     e.reply(hasChanged ? "Dates updated successfully!" : "No changes were made.").setEphemeral(true).queue();
                 }
-                case "edit-address" -> {
+                case "event/edit-address" -> {
                     boolean hasChanged = false;
                     ModalMapping address = e.getValue("address");
                     if (address != null) {
@@ -436,7 +471,7 @@ public class EventCommand implements ICommand {
                     }
                     e.reply(hasChanged ? "Address updated successfully!" : "No changes were made.").setEphemeral(true).queue();
                 }
-                case "edit-omnidex" -> {
+                case "event/edit-omnidex" -> {
                     boolean hasChanged = false;
                     ModalMapping omnidex = e.getValue("omnidex");
                     if (omnidex != null) {
@@ -445,7 +480,7 @@ public class EventCommand implements ICommand {
                     }
                     e.reply(hasChanged ? "Omnidex updated successfully!" : "No changes were made.").setEphemeral(true).queue();
                 }
-                case "edit-ticket" -> {
+                case "event/edit-ticket" -> {
                     boolean hasChanged = false;
                     ModalMapping ticketLink = e.getValue("ticket");
                     if (ticketLink != null) {
@@ -454,7 +489,7 @@ public class EventCommand implements ICommand {
                     }
                     e.reply(hasChanged ? "Ticket Link updated successfully!" : "No changes were made.").setEphemeral(true).queue();
                 }
-                case "edit-delete" -> {
+                case "event/edit-delete" -> {
                     ModalMapping name = e.getValue("name");
                     if (name == null) { e.reply("There was an issue deleting the event!").setEphemeral(true).queue(); return; }
                     String nameToDelete = EventManager.getEventName(guildId, eventIndex).isBlank() ? "Unnamed Event" : EventManager.getEventName(guildId, eventIndex);

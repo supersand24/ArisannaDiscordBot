@@ -64,7 +64,7 @@ public class AriVoiceChannel {
         vc.getHistory().retrievePast(25).queue(messages -> {
             Message existingPanel = messages.stream()
                     .filter(msg -> msg.getAuthor().getIdLong() == self.getIdLong())
-                    .filter(msg -> msg.getComponents().toString().contains("vc:"))
+                    .filter(msg -> msg.getComponents().toString().contains("vc/"))
                     .findFirst()
                     .orElse(null);
 
@@ -87,11 +87,11 @@ public class AriVoiceChannel {
     private Container createControlPanel() {
         PermissionOverride override = voiceChannel.getPermissionOverride(voiceChannel.getGuild().getPublicRole());
         boolean isCurrentlyHidden = (override != null && override.getDenied().contains(Permission.VIEW_CHANNEL));
-        Button hideChannelButton = Button.primary("vc:hideChannel:" + voiceChannel.getId(), "Hide")
+        Button hideChannelButton = Button.primary("vc/hideChannel:" + voiceChannel.getId(), "Hide")
                 .withDisabled(isCurrentlyHidden);
-        Button showChannelButton = Button.danger("vc:showChannel:" + voiceChannel.getId(), "Show")
+        Button showChannelButton = Button.danger("vc/showChannel:" + voiceChannel.getId(), "Show")
                 .withDisabled(!isCurrentlyHidden);
-        Button sendVisibilitySetting = Button.secondary("vc:sendVisibility:" + voiceChannel.getId(), "Settings")
+        Button sendVisibilitySetting = Button.secondary("vc/sendVisibility:" + voiceChannel.getId(), "Settings")
                 .withDisabled(!isCurrentlyHidden);
 
         String visibleToText = isCurrentlyHidden
